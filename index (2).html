@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OTP Forge 3D — Smart SMS & Number Extractor</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SheetJS for .xlsx / .xls / .csv parsing -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#fff7ed',
+              100: '#ffedd5',
+              200: '#fed7aa',
+              300: '#fdba74',
+              400: '#fb923c',
+              500: '#f97316',
+              600: '#ea580c',
+              700: '#c2410c',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-canvas: #f4f6fb;
+      --card-bg: #ffffff;
+      --card-border: #e2e8f0;
+      --card-shadow: 0 10px 0 #cbd5e1, 0 20px 35px -10px rgba(15, 23, 42, 0.12);
+      --card-shadow-sm: 0 6px 0 #cbd5e1, 0 12px 24px -8px rgba(15, 23, 42, 0.1);
+      --inset-bg: #f8fafc;
+      --inset-shadow: inset 0 3px 6px rgba(15, 23, 42, 0.08);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+    }
+
+    html.dark {
+      --bg-canvas: #090d16;
+      --card-bg: #111827;
+      --card-border: #1e293b;
+      --card-shadow: 0 10px 0 #020617, 0 22px 40px -10px rgba(0, 0, 0, 0.75), 0 0 24px rgba(249, 115, 22, 0.08);
+      --card-shadow-sm: 0 6px 0 #020617, 0 14px 28px -8px rgba(0, 0, 0, 0.7);
+      --inset-bg: #0b1120;
+      --inset-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.65);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(249, 115, 22, 0.09) 0%, transparent 32%),
+        radial-gradient(circle at 88% 85%, rgba(249, 115, 22, 0.07) 0%, transparent 35%),
+        linear-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    /* 3D Tactile Elevated Cards */
+    .card-3d {
+      background: var(--card-bg);
+      border: 2px solid var(--card-border);
+      box-shadow: var(--card-shadow);
+      border-radius: 1.35rem;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+
+    .card-3d-sm {
+      background: var(--card-bg);
+      border: 2px solid var(--card-border);
+      box-shadow: var(--card-shadow-sm);
+      border-radius: 1.15rem;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+    }
+
+    .card-3d-sm:hover {
+      transform: translateY(-2px);
+    }
+
+    /* Recessed 3D Textareas & Inputs */
+    .recessed-3d {
+      background: var(--inset-bg);
+      box-shadow: var(--inset-shadow);
+      border: 2px solid var(--card-border);
+      border-radius: 1rem;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .recessed-3d:focus {
+      outline: none;
+      border-color: #f97316;
+      box-shadow: var(--inset-shadow), 0 0 0 3px rgba(249, 115, 22, 0.2);
+    }
+
+    /* Tactile 3D Push Buttons */
+    .btn-3d-orange {
+      background: linear-gradient(180deg, #fb923c 0%, #f97316 100%);
+      color: #ffffff;
+      border: 1px solid #ea580c;
+      box-shadow: 0 5px 0 #c2410c, 0 10px 18px rgba(249, 115, 22, 0.32);
+      transform: translateY(0);
+      transition: all 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn-3d-orange:hover {
+      filter: brightness(1.04);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 0 #c2410c, 0 12px 22px rgba(249, 115, 22, 0.4);
+    }
+    .btn-3d-orange:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #c2410c, 0 3px 6px rgba(249, 115, 22, 0.25);
+    }
+
+    .btn-3d-emerald {
+      background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
+      color: #ffffff;
+      border: 1px solid #059669;
+      box-shadow: 0 5px 0 #047857, 0 10px 18px rgba(16, 185, 129, 0.28);
+      transform: translateY(0);
+      transition: all 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn-3d-emerald:hover {
+      filter: brightness(1.04);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 0 #047857, 0 12px 20px rgba(16, 185, 129, 0.35);
+    }
+    .btn-3d-emerald:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #047857, 0 3px 6px rgba(16, 185, 129, 0.2);
+    }
+
+    .btn-3d-indigo {
+      background: linear-gradient(180deg, #818cf8 0%, #6366f1 100%);
+      color: #ffffff;
+      border: 1px solid #4f46e5;
+      box-shadow: 0 5px 0 #3730a3, 0 10px 18px rgba(99, 102, 241, 0.28);
+      transform: translateY(0);
+      transition: all 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn-3d-indigo:hover {
+      filter: brightness(1.04);
+      transform: translateY(-1px);
+    }
+    .btn-3d-indigo:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #3730a3;
+    }
+
+    .btn-3d-neutral {
+      background: var(--card-bg);
+      color: var(--text-primary);
+      border: 2px solid var(--card-border);
+      box-shadow: 0 4px 0 var(--card-border), 0 6px 12px rgba(15, 23, 42, 0.08);
+      transform: translateY(0);
+      transition: all 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn-3d-neutral:hover {
+      border-color: #f97316;
+      transform: translateY(-1px);
+    }
+    .btn-3d-neutral:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 var(--card-border);
+    }
+
+    /* Floating 3D Cube Logo */
+    .cube-badge {
+      background: linear-gradient(135deg, #fb923c 0%, #ea580c 100%);
+      box-shadow: 0 6px 0 #9a3412, 0 14px 24px rgba(234, 88, 12, 0.35), inset 0 2px 3px rgba(255, 255, 255, 0.45);
+      transform: perspective(500px) rotateX(8deg) rotateY(-8deg);
+      transition: transform 0.3s ease;
+    }
+    .cube-badge:hover {
+      transform: perspective(500px) rotateX(0deg) rotateY(0deg) scale(1.04);
+    }
+
+    /* Drag & Drop Active State */
+    .drop-active {
+      border-color: #f97316 !important;
+      background-color: rgba(249, 115, 22, 0.08) !important;
+      transform: scale(1.008);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(249, 115, 22, 0.7);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-orange-500 selection:text-white pb-14">
+
+  <!-- Top Navbar -->
+  <header class="sticky top-0 z-40 backdrop-blur-md bg-white/75 dark:bg-slate-950/75 border-b border-slate-200/80 dark:border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 py-3 flex items-center justify-between gap-4">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3.5">
+        <div class="cube-badge w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight">
+              OTP <span class="text-orange-500">FORGE</span> <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-600 dark:text-orange-400 border border-orange-500/30">3D</span>
+            </h1>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Instant Number &amp; OTP Extractor • <span class="font-medium text-orange-600 dark:text-orange-400">NUMBER|OTP</span> Ready</p>
+        </div>
+      </div>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-2.5">
+        <button id="loadSampleBtn" type="button" class="btn-3d-neutral px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4 text-orange-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m3.75 9v6m3-3H9m1.5-12H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+          </svg>
+          <span>Sample Log</span>
+        </button>
+
+        <!-- Theme Switch -->
+        <button id="themeToggle" type="button" aria-label="Toggle Theme" class="btn-3d-neutral p-2.5 rounded-xl cursor-pointer">
+          <!-- Sun Icon (shown in dark mode) -->
+          <svg id="sunIcon" class="w-5 h-5 text-amber-400 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
+          </svg>
+          <!-- Moon Icon (shown in light mode) -->
+          <svg id="moonIcon" class="w-5 h-5 text-slate-700 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-7 space-y-7">
+
+    <!-- 3D Floating Stats Bar -->
+    <section class="grid grid-cols-2 sm:grid-cols-5 gap-3.5 sm:gap-4">
+      <div class="card-3d-sm p-4 flex items-center justify-between">
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Extracted</p>
+          <p id="statTotal" class="text-2xl sm:text-3xl font-extrabold mt-0.5 text-slate-900 dark:text-white">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 font-bold">
+          #
+        </div>
+      </div>
+
+      <div class="card-3d-sm p-4 flex items-center justify-between border-orange-200 dark:border-orange-900/50">
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-orange-500">5-Digit OTP</p>
+          <p id="stat5Digit" class="text-2xl sm:text-3xl font-extrabold mt-0.5 text-orange-600 dark:text-orange-400">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-orange-500/15 flex items-center justify-center text-orange-600 dark:text-orange-400 font-mono font-extrabold text-sm">
+          5D
+        </div>
+      </div>
+
+      <div class="card-3d-sm p-4 flex items-center justify-between border-emerald-200 dark:border-emerald-900/50">
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-500">6-Digit OTP</p>
+          <p id="stat6Digit" class="text-2xl sm:text-3xl font-extrabold mt-0.5 text-emerald-600 dark:text-emerald-400">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-mono font-extrabold text-sm">
+          6D
+        </div>
+      </div>
+
+      <div class="card-3d-sm p-4 flex items-center justify-between border-indigo-200 dark:border-indigo-900/50">
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-indigo-500">FB-Code / Other</p>
+          <p id="statOther" class="text-2xl sm:text-3xl font-extrabold mt-0.5 text-indigo-600 dark:text-indigo-400">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-indigo-500/15 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-mono font-extrabold text-xs">
+          FB-X
+        </div>
+      </div>
+
+      <div class="card-3d-sm p-4 flex items-center justify-between col-span-2 sm:col-span-1">
+        <div>
+          <p class="text-[11px] font-bold uppercase tracking-wider text-rose-500">Skipped / No OTP</p>
+          <p id="statSkipped" class="text-2xl sm:text-3xl font-extrabold mt-0.5 text-rose-500">0</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-rose-500/15 flex items-center justify-center text-rose-500 font-bold">
+          !
+        </div>
+      </div>
+    </section>
+
+    <!-- Input & Controls Panel -->
+    <section class="card-3d p-5 sm:p-6 space-y-5">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block shadow-[0_0_8px_#f97316]"></span>
+            <span>Paste Raw SMS Logs or Upload File</span>
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            যেকোনো দেশের SMS লগ পেস্ট করুন অথবা <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-xs">.txt</code> / <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-xs">.xlsx</code> ফাইল ড্রপ করুন — অটোমেটিক <strong class="text-orange-500">NUMBER|OTP</strong> তৈরি হবে।
+          </p>
+        </div>
+
+        <!-- Filter & Deduplicate Toggles -->
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- Service Mode Toggle -->
+          <div class="flex items-center bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+            <button id="modeFbBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-orange-500 text-white shadow cursor-pointer">
+              Facebook Only
+            </button>
+            <button id="modeAllBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-orange-500 cursor-pointer">
+              All Services
+            </button>
+          </div>
+
+          <!-- Deduplicate Checkbox -->
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-slate-100 dark:bg-slate-800/90 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">
+            <input id="dedupeCheck" type="checkbox" class="w-4 h-4 accent-orange-500 rounded cursor-pointer" />
+            <span>Unique Only (No Duplicate)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Drop Zone + Textarea -->
+      <div id="dropZone" class="relative rounded-2xl transition-all">
+        <textarea
+          id="rawInput"
+          rows="7"
+          placeholder="এখানে আপনার SMS লগ পেস্ট করুন...&#10;Example:&#10;2026-12-06 01:55:32	Algeria (Fresh) 30Oct	213552487756	Facebook	<#> ‏16779‏ هو رمز فيسبوك الخاص بك Laz+nxCarLW	-	USD	$0.018	$0.00	Success"
+          class="recessed-3d w-full p-4 font-mono text-xs sm:text-sm leading-relaxed resize-y placeholder:text-slate-400 dark:placeholder:text-slate-600"
+        ></textarea>
+
+        <!-- File Upload Bar -->
+        <div class="mt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <label for="fileInput" class="btn-3d-neutral px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4 text-orange-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+              </svg>
+              <span>Upload .TXT / .CSV / .XLSX</span>
+            </label>
+            <input id="fileInput" type="file" accept=".txt,.csv,.tsv,.xlsx,.xls" class="hidden" />
+            <span id="fileNameBadge" class="text-xs font-medium text-slate-500 dark:text-slate-400">
+              or drag &amp; drop file into the box above
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2.5">
+            <button id="clearBtn" type="button" class="btn-3d-neutral px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-rose-500 hover:border-rose-500 cursor-pointer">
+              Clear All
+            </button>
+            <button id="extractBtn" type="button" class="btn-3d-orange px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+              </svg>
+              <span>Extract OTPs</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Output Grid: 5-Digit & 6-Digit Side by Side -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+      <!-- 5-Digit OTP Card -->
+      <div class="card-3d p-5 sm:p-6 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="flex items-center gap-2.5">
+            <span class="px-3 py-1 rounded-xl bg-orange-500/15 text-orange-600 dark:text-orange-400 font-mono font-extrabold text-xs border border-orange-500/30">
+              5-DIGIT
+            </span>
+            <h3 class="font-extrabold text-base sm:text-lg">
+              5-Digit OTPs (<span id="count5Label" class="text-orange-500">0</span>)
+            </h3>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button onclick="downloadList('5digit')" type="button" class="btn-3d-neutral px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer" title="Download .txt">
+              <svg class="w-4 h-4 text-orange-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              <span>.TXT</span>
+            </button>
+            <button onclick="copyList('output5Digit', '5-Digit OTP')" type="button" class="btn-3d-orange px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
+              </svg>
+              <span>Copy All</span>
+            </button>
+          </div>
+        </div>
+
+        <textarea
+          id="output5Digit"
+          readonly
+          rows="12"
+          placeholder="213552487756|16779&#10;22228834372|68939"
+          class="recessed-3d w-full p-4 font-mono text-xs sm:text-sm leading-relaxed flex-1 select-all"
+        ></textarea>
+      </div>
+
+      <!-- 6-Digit OTP Card -->
+      <div class="card-3d p-5 sm:p-6 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="flex items-center gap-2.5">
+            <span class="px-3 py-1 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-mono font-extrabold text-xs border border-emerald-500/30">
+              6-DIGIT
+            </span>
+            <h3 class="font-extrabold text-base sm:text-lg">
+              6-Digit OTPs (<span id="count6Label" class="text-emerald-500">0</span>)
+            </h3>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button onclick="downloadList('6digit')" type="button" class="btn-3d-neutral px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer" title="Download .txt">
+              <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              <span>.TXT</span>
+            </button>
+            <button onclick="copyList('output6Digit', '6-Digit OTP')" type="button" class="btn-3d-emerald px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
+              </svg>
+              <span>Copy All</span>
+            </button>
+          </div>
+        </div>
+
+        <textarea
+          id="output6Digit"
+          readonly
+          rows="12"
+          placeholder="212731004210|190923&#10;9779843302993|374236"
+          class="recessed-3d w-full p-4 font-mono text-xs sm:text-sm leading-relaxed flex-1 select-all"
+        ></textarea>
+      </div>
+
+    </section>
+
+    <!-- Other / FB-Prefixed & Skipped Inspector -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- FB-Prefixed / Other Codes -->
+      <div class="card-3d p-5 sm:p-6 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="flex items-center gap-2.5">
+            <span class="px-3 py-1 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-mono font-extrabold text-xs border border-indigo-500/30">
+              FB-CODE / OTHER
+            </span>
+            <h3 class="font-extrabold text-base">
+              Prefixed / Other (<span id="countOtherLabel" class="text-indigo-500">0</span>)
+            </h3>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button onclick="downloadList('other')" type="button" class="btn-3d-neutral px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+              <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              <span>.TXT</span>
+            </button>
+            <button onclick="copyList('outputOther', 'Other / FB-Code')" type="button" class="btn-3d-indigo px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.666 3.888A2.25 2.25 0 0013.5 2.25h-3c-1.03 0-1.9.693-2.166 1.638m7.332 0c.055.194.084.4.084.612v0a.75.75 0 01-.75.75H9a.75.75 0 01-.75-.75v0c0-.212.03-.418.084-.612m7.332 0c.646.049 1.288.11 1.927.184 1.1.128 1.907 1.077 1.907 2.185V19.5a2.25 2.25 0 01-2.25 2.25H6.75A2.25 2.25 0 014.5 19.5V6.257c0-1.108.806-2.057 1.907-2.185a48.208 48.208 0 011.927-.184" />
+              </svg>
+              <span>Copy All</span>
+            </button>
+          </div>
+        </div>
+
+        <textarea
+          id="outputOther"
+          readonly
+          rows="6"
+          placeholder="201059218780|FB-41289"
+          class="recessed-3d w-full p-4 font-mono text-xs sm:text-sm leading-relaxed flex-1 select-all"
+        ></textarea>
+      </div>
+
+      <!-- Skipped / Filtered Out Lines Inspector -->
+      <div class="card-3d p-5 sm:p-6 flex flex-col">
+        <div class="flex items-center justify-between gap-3 mb-4">
+          <div class="flex items-center gap-2.5">
+            <span class="px-3 py-1 rounded-xl bg-rose-500/15 text-rose-500 font-mono font-extrabold text-xs border border-rose-500/30">
+              SKIPPED LOGS
+            </span>
+            <h3 class="font-extrabold text-base">
+              Ignored / Invalid Lines (<span id="countSkippedLabel" class="text-rose-500">0</span>)
+            </h3>
+          </div>
+          <span class="text-[11px] font-semibold text-slate-400">Links / Non-FB / No OTP</span>
+        </div>
+
+        <textarea
+          id="outputSkipped"
+          readonly
+          rows="6"
+          placeholder="Lines without valid OTPs (e.g., fb.me links, WhatsApp codes, or non-matching rows) will appear here..."
+          class="recessed-3d w-full p-4 font-mono text-xs leading-relaxed text-slate-500 dark:text-slate-400 flex-1"
+        ></textarea>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Floating 3D Toast Notification -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 pointer-events-none opacity-0 translate-y-4 transition-all duration-300">
+    <div class="bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-5 py-3.5 rounded-2xl shadow-2xl border-2 border-orange-500 flex items-center gap-3 font-bold text-sm">
+      <span class="w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center text-xs">✓</span>
+      <span id="toastMessage">Copied to clipboard!</span>
+    </div>
+  </div>
+
+  <script>
+    // State variables
+    let filterMode = 'facebook'; // 'facebook' | 'all'
+    let extractedData = {
+      fiveDigit: [],
+      sixDigit: [],
+      other: [],
+      skipped: []
+    };
+
+    // DOM References
+    const rawInput = document.getElementById('rawInput');
+    const fileInput = document.getElementById('fileInput');
+    const dropZone = document.getElementById('dropZone');
+    const fileNameBadge = document.getElementById('fileNameBadge');
+    const dedupeCheck = document.getElementById('dedupeCheck');
+    const modeFbBtn = document.getElementById('modeFbBtn');
+    const modeAllBtn = document.getElementById('modeAllBtn');
+
+    // Theme Toggle Logic
+    const themeToggle = document.getElementById('themeToggle');
+    themeToggle.addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+      localStorage.setItem('otpForgeTheme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+    });
+    if (localStorage.getItem('otpForgeTheme') === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+
+    // Toast Helper
+    let toastTimeout;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', 'translate-y-4');
+      }, 2500);
+    }
+
+    // Filter Mode Toggle
+    modeFbBtn.addEventListener('click', () => {
+      filterMode = 'facebook';
+      modeFbBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-orange-500 text-white shadow cursor-pointer';
+      modeAllBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-orange-500 cursor-pointer';
+      processLogs();
+    });
+
+    modeAllBtn.addEventListener('click', () => {
+      filterMode = 'all';
+      modeAllBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-orange-500 text-white shadow cursor-pointer';
+      modeFbBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 dark:text-slate-300 hover:text-orange-500 cursor-pointer';
+      processLogs();
+    });
+
+    dedupeCheck.addEventListener('change', processLogs);
+
+    /**
+     * Core Extraction Engine
+     * Strips Unicode directional marks, normalizes phone numbers (removes leading 00/+),
+     * ignores masked route patterns (e.g. 2127310XXXXX), and categorizes 5-digit, 6-digit, and FB-prefixed codes.
+     */
+    function processLogs() {
+      const text = rawInput.value || '';
+      const lines = text.split(/\r?\n/);
+
+      const fiveDigit = [];
+      const sixDigit = [];
+      const other = [];
+      const skipped = [];
+      const seenPairs = new Set();
+      const dedupe = dedupeCheck.checked;
+
+      for (let rawLine of lines) {
+        // Strip invisible RTL/LTR Unicode formatting characters
+        const cleanLine = rawLine.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim();
+        if (!cleanLine) continue;
+
+        // Skip summary footer rows like "Total SMS" or pure numbers without message
+        if (/^Total\s+SMS/i.test(cleanLine) || /^\d+$/.test(cleanLine)) {
+          continue;
+        }
+
+        // Split by tab if TSV, otherwise work with full line
+        const cols = cleanLine.split('\t').map(c => c.trim());
+
+        // Find Phone Number (9 to 15 digits, ignoring masked XXXXX route patterns)
+        let phoneNumber = null;
+        let phoneColIndex = -1;
+
+        for (let i = 0; i < cols.length; i++) {
+          const token = cols[i].replace(/^\+/, '');
+          if (/^\d{9,15}$/.test(token)) {
+            phoneNumber = token.startsWith('00') ? token.slice(2) : token;
+            phoneColIndex = i;
+            break;
+          }
+        }
+
+        // Fallback regex if input wasn't tab-separated
+        if (!phoneNumber) {
+          const lineWithoutMasks = cleanLine.replace(/\b\d+X+\b/gi, '');
+          const phoneMatch = lineWithoutMasks.match(/(?:^|[\s|,;:])(?:\+|00)?(\d{9,15})(?=$|[\s|,;:])/);
+          if (phoneMatch) {
+            phoneNumber = phoneMatch[1];
+          }
+        }
+
+        if (!phoneNumber) {
+          skipped.push(`[No Number] ${cleanLine}`);
+          continue;
+        }
+
+        // Isolate the SMS message body
+        let smsBody = '';
+        if (cols.length >= 3 && phoneColIndex !== -1) {
+          // Usually SMS body is after Sender ID column
+          smsBody = cols.slice(phoneColIndex + 1).join(' ');
+        } else {
+          smsBody = cleanLine.replace(phoneNumber, '');
+        }
+
+        // Filter out non-Facebook messages if in Facebook Only mode
+        if (filterMode === 'facebook') {
+          const lowerFull = cleanLine.toLowerCase();
+          const hasFbKeyword = lowerFull.includes('facebook') || cleanLine.includes('فيسبوك') || /fb-\d+/i.test(cleanLine);
+          const isWhatsAppOrInsta = lowerFull.includes('whatsapp') || cleanLine.includes('واتساب') || lowerFull.includes('instagram');
+
+          if (!hasFbKeyword || isWhatsAppOrInsta) {
+            skipped.push(`[Non-FB] ${cleanLine}`);
+            continue;
+          }
+        }
+
+        // Ignore promotional links without codes (e.g., fb.me/...)
+        if (/https?:\/\/fb\.me\//i.test(smsBody) && !/\b\d{5,8}\b/.test(smsBody.replace(/https?:\/\/\S+/g, ''))) {
+          skipped.push(`[Promo Link] ${cleanLine}`);
+          continue;
+        }
+
+        // Strip URLs, currency amounts ($0.012), and timestamps so they don't get mistaken for OTPs
+        let sanitizedBody = smsBody
+          .replace(/https?:\/\/\S+/gi, ' ')
+          .replace(/\$\d+(?:\.\d+)?/g, ' ')
+          .replace(/\b20\d{2}-\d{2}-\d{2}\b/g, ' ')
+          .replace(/\b\d{2}:\d{2}:\d{2}\b/g, ' ')
+          .replace(/\b\d+X+\b/gi, ' ');
+
+        // Extract OTP Code
+        let otpCode = null;
+        let category = null;
+
+        // 1. Check for FB-XXXXX format
+        const fbPrefixMatch = sanitizedBody.match(/\b(FB-\d{4,8})\b/i);
+        if (fbPrefixMatch) {
+          otpCode = fbPrefixMatch[1].toUpperCase();
+          category = 'other';
+        } else {
+          // 2. Match standalone 5-to-8 digit codes (prioritizing 5 or 6 digits near <#> or code keywords)
+          const hashCodeMatch = sanitizedBody.match(/<#>\s*(\d{5,8})\b/);
+          const generalCodeMatch = sanitizedBody.match(/\b(\d{5,8})\b/);
+
+          const matchedDigits = hashCodeMatch ? hashCodeMatch[1] : (generalCodeMatch ? generalCodeMatch[1] : null);
+          if (matchedDigits) {
+            otpCode = matchedDigits;
+            if (otpCode.length === 5) category = 'five';
+            else if (otpCode.length === 6) category = 'six';
+            else category = 'other';
+          }
+        }
+
+        if (!otpCode) {
+          skipped.push(`[No OTP Found] ${cleanLine}`);
+          continue;
+        }
+
+        const pair = `${phoneNumber}|${otpCode}`;
+        if (dedupe) {
+          if (seenPairs.has(pair)) continue;
+          seenPairs.add(pair);
+        }
+
+        if (category === 'five') fiveDigit.push(pair);
+        else if (category === 'six') sixDigit.push(pair);
+        else other.push(pair);
+      }
+
+      extractedData = { fiveDigit, sixDigit, other, skipped };
+      renderOutputs();
+    }
+
+    function renderOutputs() {
+      const { fiveDigit, sixDigit, other, skipped } = extractedData;
+
+      document.getElementById('output5Digit').value = fiveDigit.join('\n');
+      document.getElementById('output6Digit').value = sixDigit.join('\n');
+      document.getElementById('outputOther').value = other.join('\n');
+      document.getElementById('outputSkipped').value = skipped.join('\n');
+
+      // Update counters
+      const total = fiveDigit.length + sixDigit.length + other.length;
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('stat5Digit').textContent = fiveDigit.length;
+      document.getElementById('stat6Digit').textContent = sixDigit.length;
+      document.getElementById('statOther').textContent = other.length;
+      document.getElementById('statSkipped').textContent = skipped.length;
+
+      document.getElementById('count5Label').textContent = fiveDigit.length;
+      document.getElementById('count6Label').textContent = sixDigit.length;
+      document.getElementById('countOtherLabel').textContent = other.length;
+      document.getElementById('countSkippedLabel').textContent = skipped.length;
+    }
+
+    // Real-time auto-extraction when pasting/typing
+    rawInput.addEventListener('input', processLogs);
+    document.getElementById('extractBtn').addEventListener('click', () => {
+      processLogs();
+      showToast('Extraction complete!');
+    });
+
+    // Clear Button
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      rawInput.value = '';
+      fileInput.value = '';
+      fileNameBadge.textContent = 'or drag & drop file into the box above';
+      processLogs();
+      showToast('Cleared all inputs & results');
+    });
+
+    // Copy to Clipboard (with fallback for sandboxed iframes)
+    function copyList(elementId, label) {
+      const textarea = document.getElementById(elementId);
+      if (!textarea.value.trim()) {
+        showToast(`No ${label} codes to copy!`);
+        return;
+      }
+      textarea.select();
+      textarea.setSelectionRange(0, 999999);
+      try {
+        document.execCommand('copy');
+        const lineCount = textarea.value.split('\n').length;
+        showToast(`Copied ${lineCount} ${label} lines!`);
+      } catch (err) {
+        showToast('Failed to copy. Please copy manually.');
+      }
+      window.getSelection().removeAllRanges();
+    }
+
+    // Download .TXT File
+    function downloadList(type) {
+      let content = '';
+      let filename = 'otp_list.txt';
+
+      if (type === '5digit') {
+        content = extractedData.fiveDigit.join('\n');
+        filename = `5_digit_otp_${extractedData.fiveDigit.length}.txt`;
+      } else if (type === '6digit') {
+        content = extractedData.sixDigit.join('\n');
+        filename = `6_digit_otp_${extractedData.sixDigit.length}.txt`;
+      } else {
+        content = extractedData.other.join('\n');
+        filename = `fb_other_otp_${extractedData.other.length}.txt`;
+      }
+
+      if (!content.trim()) {
+        showToast('Nothing to download yet!');
+        return;
+      }
+
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded ${filename}`);
+    }
+
+    // Handle File Upload (.txt, .csv, .xlsx, .xls)
+    function handleFile(file) {
+      if (!file) return;
+      fileNameBadge.textContent = `Loaded: ${file.name}`;
+      const ext = file.name.split('.').pop().toLowerCase();
+
+      if (ext === 'xlsx' || ext === 'xls') {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            let combinedLines = [];
+            workbook.SheetNames.forEach(sheetName => {
+              const sheet = workbook.Sheets[sheetName];
+              const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+              rows.forEach(row => {
+                if (row.some(cell => String(cell).trim() !== '')) {
+                  combinedLines.push(row.join('\t'));
+                }
+              });
+            });
+            rawInput.value = combinedLines.join('\n');
+            processLogs();
+            showToast(`Excel loaded: ${file.name}`);
+          } catch (err) {
+            showToast('Error reading Excel file');
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      } else {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          rawInput.value = e.target.result;
+          processLogs();
+          showToast(`File loaded: ${file.name}`);
+        };
+        reader.readAsText(file);
+      }
+    }
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) {
+        handleFile(e.target.files[0]);
+      }
+    });
+
+    // Drag and Drop support
+    ['dragenter', 'dragover'].forEach(evtName => {
+      dropZone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        rawInput.classList.add('drop-active');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach(evtName => {
+      dropZone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        rawInput.classList.remove('drop-active');
+      });
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      const files = e.dataTransfer.files;
+      if (files && files.length > 0) {
+        handleFile(files[0]);
+      }
+    });
+
+    // Sample Data Button
+    document.getElementById('loadSampleBtn').addEventListener('click', () => {
+      rawInput.value = `2026-12-06 01:55:32\tAlgeria (Fresh) 30Oct\t213552487756\tFacebook\t<#> ‏16779‏ هو رمز فيسبوك الخاص بك Laz+nxCarLW\t-\tUSD\t$0.018\t$0.00\tSuccess
+2026-12-06 00:41:46\t-\t212731004210\tFACEBOOK\t<#> 190923 est votre code Facebook Laz+nxCarLW\tMorocco Orange 2127310XXXXX\t$0.012\tOK
+2026-12-05 23:24:27\t-\t9779843302993\tFacebook\t<#> 374236 is your Facebook code Laz+nxCarLW\tNepal Nepal Telecom 97798433XXXXX\t$0.012\tOK
+2026-12-05 23:06:01\t-\t00967780097980\tFacebook\t<#> ‏39398‏ هو رمز فيسبوك الخاص بك Laz+nxCarLW\tYemen Yemen Mobile\t$0.012\tOK
+2026-12-05 22:14:34\tsadi100\t2250103909342\tFacebook\t<#> FB-41289 est votre code Facebook Laz+nxCarLW\tIvory Coast Moov\t$0.012\tOK
+2026-12-05 23:17:05\tsadi100\t2250142403337\tFacebook\tMoussa, revenez sur Facebook en cliquant sur https://fb.me/1Xn1rZBMUPRnqSh\tIvory Coast Moov\t$0.012\tOK`;
+      fileNameBadge.textContent = 'Sample multi-country log loaded';
+      processLogs();
+      showToast('Sample SMS log loaded!');
+    });
+  </script>
+</body>
+</html>
